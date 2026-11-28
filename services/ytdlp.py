@@ -189,6 +189,23 @@ def build_ytdlp_options(info: dict) -> list[DownloadOption]:
     return options
 
 
+def build_ytdlp_fallback_options() -> list[DownloadOption]:
+    """Build a generic yt-dlp option when probing did not return formats.
+
+    Some TikTok and Instagram links can still be downloaded by yt-dlp even
+    when the metadata probe fails. Keep that attempt ahead of gallery-dl.
+    """
+    return [
+        DownloadOption(
+            option_id="ytdlp_best",
+            label="Best quality (yt-dlp)",
+            send_type="video",
+            mode="ytdlp_format",
+            format_id="best",
+        )
+    ]
+
+
 def build_direct_options(
     parsed_input: ParsedInput, info: dict | None = None
 ) -> list[DownloadOption]:

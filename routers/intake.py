@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-from urllib.parse import urlparse
 
 from aiogram import F, Router
 from aiogram.types import Message
@@ -13,10 +12,10 @@ from services.request_store import RequestStore
 from services.ytdlp import (
     build_direct_options,
     build_quick_youtube_options,
+    build_ytdlp_fallback_options,
     build_ytdlp_options,
     probe_url,
 )
-from services.gallerydl import build_gallerydl_options
 from utils import text
 from utils.keyboards import format_keyboard
 from utils.logging_config import safe_url_label
@@ -88,7 +87,7 @@ async def intake_message(
     # 2. Probe dengan yt-dlp sebagai parser utama
     try:
         info = await probe_url(parsed, settings)
-    except RuntimeError as exc:
+    except Exception as exc:  # Probe failures should not skip the yt-dlp download attempt.
         logger.warning(
             "yt-dlp probe failed | user=%s source=%s error=%s",
             message.from_user.id,
@@ -99,26 +98,32 @@ async def intake_message(
 
     token = request_store.create_token()
 
-    # 3. Logika Prioritas Utama: yt-dlp -> Fallback: gallery-dl -> Fallback: direct download
+    # 3. Prioritas: yt-dlp -> gallery-dl -> direct download.
+    # Jika probe yt-dlp gagal, tetap beri yt-dlp satu kesempatan untuk
+    # mengunduh dengan format generik sebelum memakai gallery-dl.
     if info:
         options = build_ytdlp_options(info)
         request_type = "ytdlp_selection"
 
-        # Jika yt-dlp probe sukses tapi list format kosong
+        # Probe sukses tetapi tidak mengembalikan format.
         if not options:
             if settings.gallery_dl_enabled and _is_gallery_site(parsed.source_url):
-                options = build_gallerydl_options()
-                request_type = "gallerydl_download"
+                options = build_ytdlp_fallback_options()
+                request_type = "ytdlp_fallback"
             else:
                 options = build_direct_options(parsed, info=info)
                 request_type = "direct_download"
 
-    # Jika yt-dlp probe gagal total (misal photo TikTok / carousel IG yang Unsupported URL di yt-dlp)
+    # Probe yt-dlp gagal total. Untuk TikTok/Instagram, coba yt-dlp saat
+    # download dahulu; gallery-dl baru dipakai jika percobaan tersebut gagal.
     else:
         if settings.gallery_dl_enabled and _is_gallery_site(parsed.source_url):
-            logger.info("yt-dlp failed, falling back to gallery-dl | source=%s", parsed.source_url)
-            options = build_gallerydl_options()
-            request_type = "gallerydl_download"
+            logger.info(
+                "yt-dlp probe failed, scheduling yt-dlp download before gallery-dl | source=%s",
+                parsed.source_url,
+            )
+            options = build_ytdlp_fallback_options()
+            request_type = "ytdlp_fallback"
         else:
             options = build_direct_options(parsed, info=None)
             request_type = "direct_download"

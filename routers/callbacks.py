@@ -95,6 +95,71 @@ def _find_option(stored: StoredRequest, action: str) -> DownloadOption | None:
     return None
 
 
+def _is_gallery_site(link: str) -> bool:
+    link = (link or "").strip().lower()
+    return any(
+        host in link
+        for host in (
+            "x.com",
+            "twitter.com",
+            "instagram.com",
+            "tiktok.com",
+            "vt.tiktok.com",
+            "vm.tiktok.com",
+        )
+    )
+
+
+def _friendly_error_message(
+    exc: Exception,
+    stored: StoredRequest,
+    settings: Settings,
+    stage: str,
+) -> str:
+    """Convert downloader/upload errors into useful user-facing messages."""
+    if stage == "upload":
+        return text.UPLOAD_FAILED
+
+    error = str(exc).lower()
+    if "tiktok api fallback returned empty data" in error:
+        return "❌ TikTok blocked the request or returned no media. Try a public link again later."
+    if "403" in error or "forbidden" in error:
+        return text.DOWNLOAD_BLOCKED
+    if any(
+        marker in error
+        for marker in (
+            "redirect to login",
+            "login required",
+            "authentication",
+            "private",
+            "cookies",
+        )
+    ):
+        return (
+            "❌ This media could not be accessed.\n"
+            "The post may be private or require a valid login/cookie."
+        )
+    if any(
+        marker in error
+        for marker in (
+            "unsupported url",
+            "no video formats found",
+            "no formats",
+            "no file was downloaded",
+            "no media artifacts",
+            "no files found",
+        )
+    ):
+        return text.MEDIA_NOT_FOUND
+    if stored.request_type == "direct_download":
+        return text.DIRECT_DOWNLOAD_FAILED
+    if stored.request_type in {"ytdlp_selection", "ytdlp_fallback"}:
+        if settings.gallery_dl_enabled and _is_gallery_site(stored.parsed_input.source_url):
+            return text.DOWNLOAD_FAILED
+        return text.YTDLP_DOWNLOAD_FAILED
+    return text.DOWNLOAD_FAILED
+
+
 @router.callback_query(UiCallback.filter())
 async def ui_callback(query: CallbackQuery, callback_data: UiCallback) -> None:
     await handle_ui_callback(query, callback_data.action)
@@ -162,6 +227,7 @@ async def request_callback(
     )
 
     error_occurred = False
+    operation_stage = "download"
     try:
         # Menampung artefak yang akan diupload (bisa 1 file atau banyak file)
         artifacts_to_upload: list[DownloadArtifact] = []
@@ -212,21 +278,9 @@ async def request_callback(
                 )
                 artifacts_to_upload.append(artifact)
             except Exception as e:
-                err_lower = str(e).lower()
-                is_extractor_issue = any(
-                    k in err_lower for k in (
-                        "403",
-                        "unexpected response",
-                        "unable to extract",
-                        "no video formats found",
-                        "no formats",
-                        "redirect to login",
-                    )
-                )
-
-                if is_extractor_issue and settings.gallery_dl_enabled:
+                if _is_gallery_site(stored.parsed_input.source_url) and settings.gallery_dl_enabled:
                     logger.warning(
-                        "yt-dlp extractor failed, falling back to gallery-dl | url=%s error=%s",
+                        "yt-dlp download failed, falling back to gallery-dl | url=%s error=%s",
                         stored.parsed_input.source_url,
                         e,
                     )
@@ -244,6 +298,7 @@ async def request_callback(
                     raise e
 
         # Upload artifacts: batch if multiple, else single
+        operation_stage = "upload"
         forwarded_ids: list[int] = []
         if len(artifacts_to_upload) > 1:
             thumb_path = thumbnail_store.get(query.from_user.id)
@@ -296,14 +351,7 @@ async def request_callback(
 
     except Exception as exc:  # pylint: disable=broad-exception-caught
         error_occurred = True
-        err_lower = str(exc).lower()
-        # Map specific error patterns to user‑friendly messages
-        if "tiktok api fallback returned empty data" in err_lower:
-            err_msg = "TikTok blocked the request. Try again later or use another link."
-        elif "403" in err_lower:
-            err_msg = "TikTok returned 403 Forbidden – the link may be restricted or need cookies."
-        else:
-            err_msg = text.DOWNLOAD_FAILED
+        err_msg = _friendly_error_message(exc, stored, settings, operation_stage)
 
         logger.exception(
             "Request action failed | user=%s token=%s type=%s option=%s",
