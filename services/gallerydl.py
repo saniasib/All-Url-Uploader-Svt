@@ -169,7 +169,7 @@ def build_gallerydl_options() -> list[DownloadOption]:
     return [
         DownloadOption(
             option_id="gallerydl_download",
-            label="Download Media",
+            label="Download (gallery-dl)",
             send_type="video",
             mode="gallerydl",
         )

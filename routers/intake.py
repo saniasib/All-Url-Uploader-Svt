@@ -7,12 +7,12 @@ from aiogram.types import Message
 
 from config import Settings
 from services.cooldown import CooldownManager
+from services.gallerydl import build_gallerydl_options
 from services.parsing import extract_link_text, is_probable_youtube_url, parse_user_input
 from services.request_store import RequestStore
 from services.ytdlp import (
     build_direct_options,
     build_quick_youtube_options,
-    build_ytdlp_fallback_options,
     build_ytdlp_options,
     probe_url,
 )
@@ -98,32 +98,26 @@ async def intake_message(
 
     token = request_store.create_token()
 
-    # 3. Prioritas: yt-dlp -> gallery-dl -> direct download.
-    # Jika probe yt-dlp gagal, tetap beri yt-dlp satu kesempatan untuk
-    # mengunduh dengan format generik sebelum memakai gallery-dl.
+    # 3. Gunakan yt-dlp bila format tersedia; jika tidak, arahkan ke gallery-dl.
     if info:
         options = build_ytdlp_options(info)
         request_type = "ytdlp_selection"
 
-        # Probe sukses tetapi tidak mengembalikan format.
+        # Probe sukses tetapi tidak mengembalikan format (mis. carousel foto).
         if not options:
             if settings.gallery_dl_enabled and _is_gallery_site(parsed.source_url):
-                options = build_ytdlp_fallback_options()
-                request_type = "ytdlp_fallback"
+                options = build_gallerydl_options()
+                request_type = "gallerydl_download"
             else:
                 options = build_direct_options(parsed, info=info)
                 request_type = "direct_download"
 
-    # Probe yt-dlp gagal total. Untuk TikTok/Instagram, coba yt-dlp saat
-    # download dahulu; gallery-dl baru dipakai jika percobaan tersebut gagal.
+    # Probe gagal (umumnya postingan gambar): gallery-dl menangani foto dan video.
     else:
         if settings.gallery_dl_enabled and _is_gallery_site(parsed.source_url):
-            logger.info(
-                "yt-dlp probe failed, scheduling yt-dlp download before gallery-dl | source=%s",
-                parsed.source_url,
-            )
-            options = build_ytdlp_fallback_options()
-            request_type = "ytdlp_fallback"
+            logger.info("yt-dlp probe failed, using gallery-dl | source=%s", parsed.source_url)
+            options = build_gallerydl_options()
+            request_type = "gallerydl_download"
         else:
             options = build_direct_options(parsed, info=None)
             request_type = "direct_download"

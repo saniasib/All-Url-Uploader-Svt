@@ -241,7 +241,7 @@ def build_ytdlp_fallback_options() -> list[DownloadOption]:
     return [
         DownloadOption(
             option_id="ytdlp_best",
-            label="Best quality (yt-dlp)",
+            label="Download media",
             send_type="video",
             mode="ytdlp_format",
             format_id="best",
