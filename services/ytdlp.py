@@ -33,7 +33,8 @@ def _command_base(parsed_input: ParsedInput, settings: Settings) -> list[str]:
         command.extend(["--username", parsed_input.username])
     if parsed_input.password:
         command.extend(["--password", parsed_input.password])
-    if settings.tiktok_cookies:
+    host = (urlparse(parsed_input.source_url).hostname or "").lower()
+    if settings.tiktok_cookies and (host == "tiktok.com" or host.endswith(".tiktok.com")):
         command.extend(["--cookies", settings.tiktok_cookies])
     return command
 
