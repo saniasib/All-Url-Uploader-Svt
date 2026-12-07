@@ -4,6 +4,8 @@ import asyncio
 import json
 import logging
 import re
+import shutil
+import tempfile
 import time
 from pathlib import Path
 from urllib.parse import urlparse
@@ -20,6 +22,36 @@ AUDIO_EXTENSIONS = {"mp3", "m4a", "aac", "wav", "flac", "opus", "weba"}
 logger = logging.getLogger(__name__)
 
 
+def _writable_cookie_copy(source: str, settings: Settings, prefix: str) -> str | None:
+    src = Path(source)
+    if not src.is_file():
+        return None
+    try:
+        settings.work_dir.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            prefix=prefix, suffix=".txt", dir=settings.work_dir, delete=False
+        ) as output:
+            dest = Path(output.name)
+            dest.chmod(0o600)
+            with src.open("rb") as original:
+                shutil.copyfileobj(original, output)
+        return str(dest)
+    except OSError:
+        if "dest" in locals():
+            dest.unlink(missing_ok=True)
+        return None
+
+
+def _cleanup_cookie_copy(command: list[str]) -> None:
+    try:
+        index = command.index("--cookies")
+        path = Path(command[index + 1])
+        if path.name.startswith(("instagram_ytdlp_cookies-", "tiktok_ytdlp_cookies-")):
+            path.unlink(missing_ok=True)
+    except (ValueError, IndexError, OSError):
+        pass
+
+
 def _command_base(parsed_input: ParsedInput, settings: Settings) -> list[str]:
     command = [
         "yt-dlp",
@@ -34,8 +66,17 @@ def _command_base(parsed_input: ParsedInput, settings: Settings) -> list[str]:
     if parsed_input.password:
         command.extend(["--password", parsed_input.password])
     host = (urlparse(parsed_input.source_url).hostname or "").lower()
-    if settings.tiktok_cookies and (host == "tiktok.com" or host.endswith(".tiktok.com")):
-        command.extend(["--cookies", settings.tiktok_cookies])
+    # ponytail: Reuse GALLERY_DL_COOKIES until Instagram tools need separate credentials.
+    if host == "instagram.com" or host.endswith(".instagram.com"):
+        cookie = _writable_cookie_copy(
+            settings.gallery_dl_cookies, settings, "instagram_ytdlp_cookies-"
+        )
+    elif host == "tiktok.com" or host.endswith(".tiktok.com"):
+        cookie = _writable_cookie_copy(settings.tiktok_cookies, settings, "tiktok_ytdlp_cookies-")
+    else:
+        cookie = ""
+    if cookie and Path(cookie).is_file():
+        command.extend(["--cookies", cookie])
     return command
 
 
@@ -81,6 +122,7 @@ async def _run_command(
 
     stdout, stderr = await process.communicate()
     stderr_text = stderr.decode().strip() or stderr_data.decode().strip()
+    _cleanup_cookie_copy(command)
     if process.returncode != 0:
         error_text = stderr_text or stdout.decode().strip() or "yt-dlp failed"
         logger.warning(
