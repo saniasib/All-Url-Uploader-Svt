@@ -58,9 +58,20 @@ async def upload_artifact(
                 thumbnail=thumb,
             )
     elif artifact.send_type == "photo":
-        async with ChatActionSender.upload_photo(bot=bot, chat_id=source_message.chat.id):
-            reply_msg = await source_message.reply_photo(
-                photo=file_input,
+        try:
+            async with ChatActionSender.upload_photo(bot=bot, chat_id=source_message.chat.id):
+                reply_msg = await source_message.reply_photo(
+                    photo=file_input,
+                    caption=artifact.caption,
+                )
+        except Exception as exc:
+            logger.warning(
+                "Telegram rejected photo processing; sending as document | file=%s error=%s",
+                artifact.file_name,
+                exc,
+            )
+            reply_msg = await source_message.reply_document(
+                document=file_input,
                 caption=artifact.caption,
             )
     elif artifact.send_type == "animation":
@@ -178,8 +189,34 @@ async def upload_artifacts_batch(
                         supports_streaming=True,
                         thumbnail=thumb,
                     ))
-            async with chat_action_sender(bot=bot, chat_id=source_message.chat.id):
-                sent_messages = await source_message.reply_media_group(media=media)
+            try:
+                async with chat_action_sender(bot=bot, chat_id=source_message.chat.id):
+                    sent_messages = await source_message.reply_media_group(media=media)
+            except Exception as exc:
+                logger.warning(
+                    "Media group upload failed; retrying items individually | count=%s error=%s",
+                    len(batch),
+                    exc,
+                )
+                for art, _, thumb_path in batch:
+                    try:
+                        message_ids.append(await upload_artifact(
+                            bot=bot,
+                            status_message=status_message,
+                            source_message=source_message,
+                            artifact=art,
+                            thumbnail_path=thumb_path,
+                            started_at=started_at,
+                        ))
+                        total_uploaded += 1
+                    except Exception as item_exc:
+                        logger.warning(
+                            "Skipping file Telegram rejected | file=%s error=%s",
+                            art.file_name,
+                            item_exc,
+                        )
+                        art.path.unlink(missing_ok=True)
+                continue
             message_ids.extend([msg.message_id for msg in sent_messages])
             # Clean up batch
             for art, _, _ in batch:
