@@ -1,100 +1,206 @@
-START_TEXT = """Hi, <b>{name}</b>
+"""User-facing copy for the bot.
 
-I can take a direct file link or a supported media URL, download it, and upload the result back to Telegram.
+Style guide:
+- short lines, emoji per section header, blank line between blocks
+- HTML only (<b>, <i>, <code>, <a>), never Markdown
+- every error message ends with one concrete next step
+"""
 
-<b>What you can send</b>
-- direct file URLs
-- YouTube and other supported `yt-dlp` links
-- `url|filename`
-- `url|filename|username|password`
-- `url * filename`
+from html import escape
 
-Use the buttons below for a quick tour, or send a link to get started."""
+DIVIDER = "━━━━━━━━━━━━━━━"
 
-HELP_TEXT = """<b>How to use this bot</b>
+START_TEXT = """<b>All Url Uploader</b> · your link → your file
 
-Send a message containing any of these formats:
+Hi, <b>{name}</b> 👋
+Send any direct file link or supported media URL and I will download it and send the file back here.
 
-1. <b>Direct link</b>
-   <code>https://example.com/file.mp4</code>
+━━━━━━━━━━━━━━━
 
-2. <b>Direct link with a custom file name</b>
-   <code>https://example.com/file.mp4|my-video.mp4</code>
+<b>📎 What you can send</b>
+• Direct file links
+• YouTube &amp; other <i>yt-dlp</i> sources
+• <code>url|filename</code> to rename
+• <code>url|filename|user|pass</code> for login-protected files
+• <code>url * filename</code> as an alternative
 
-3. <b>Protected URL with login details</b>
-   <code>https://example.com/file|my-file.mp4|username|password</code>
+━━━━━━━━━━━━━━━
 
-4. <b>Alternate custom-name format</b>
-   <code>https://example.com/file.mp4 * renamed.mp4</code>
+Tap a button below for a tour, or just paste a link to start."""
 
-<b>Extra commands</b>
-- <code>/thumb</code> shows your saved thumbnail
-- <code>/delthumb</code> removes your saved thumbnail
+HELP_TEXT = """<b>📖 How to use this bot</b>
 
-If the source supports multiple formats, I will show you a selection menu before uploading."""
+━━━━━━━━━━━━━━━
 
-ABOUT_TEXT = """<b>All Url Uploader</b>
+<b>1 · Direct link</b>
+<code>https://example.com/file.mp4</code>
 
-Built with <a href="https://docs.aiogram.dev/">aiogram 3</a> and <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a>.
+<b>2 · Direct link + custom name</b>
+<code>https://example.com/file.mp4|my-video.mp4</code>
 
-<b>Repository</b>
+<b>3 · Login-protected file</b>
+<code>https://example.com/file|my-file.mp4|username|password</code>
+
+<b>4 · Alternate naming</b>
+<code>https://example.com/file.mp4 * renamed.mp4</code>
+
+━━━━━━━━━━━━━━━
+
+<b>🎛️ Buttons</b>
+• <b>Audio</b> / <b>Video</b>: quick pick for YouTube
+• <b>Format buttons</b>: pick quality (e.g. <code>1080p</code>) or MP3
+• <b>Send as media / document</b>: watch inline, or send as a file
+• <b>Cancel</b>: stop and delete this menu
+• <b>Home</b>, <b>Help</b>, <b>About</b>, <b>Close</b>: move around or hide the message
+
+━━━━━━━━━━━━━━━
+
+<b>🖼️ Thumbnails</b>
+• Send a JPG/PNG photo to save it as your thumbnail
+• <code>/thumb</code> shows your saved thumbnail
+• <code>/delthumb</code> removes it
+
+━━━━━━━━━━━━━━━
+
+<b>⚙️ Good to know</b>
+• If the source offers several formats, I show a menu first
+• <code>/stats</code> shows server health
+• A short cooldown applies between requests"""
+
+ABOUT_TEXT = """<b>ℹ️ About this bot</b>
+
+━━━━━━━━━━━━━━━
+
+<b>All Url Uploader</b>
+Downloads media from direct URLs and <i>yt-dlp</i> sources, then uploads it back to Telegram as video, audio, or document.
+
+<b>🛠️ Built with</b>
+• <a href="https://docs.aiogram.dev/">aiogram 3</a>
+• <a href="https://github.com/yt-dlp/yt-dlp">yt-dlp</a>
+
+<b>📦 Source code</b>
 <a href="https://github.com/kalanakt/All-Url-Uploader">github.com/kalanakt/All-Url-Uploader</a>
 
-<b>What it does</b>
-- downloads supported media from direct URLs and `yt-dlp` sources
-- lets you choose formats when the source exposes multiple options
-- uploads video, audio, and documents back to Telegram
-- supports custom per-user thumbnails
+<b>✨ Features</b>
+• Format picker when a source offers multiple options
+• Batch albums for multi-file posts
+• Per-user custom thumbnails
 
 Send a supported link whenever you are ready."""
 
-THUMB_SAVED = "Your custom thumbnail is saved."
-THUMB_MISSING = "You do not have a thumbnail yet. Send a JPG image to save one."
-THUMB_REMOVED = "Your thumbnail was removed successfully."
+THUMB_SAVED = """<b>✅ Thumbnail saved</b>
 
-PROCESSING = "Processing your link..."
-FORMAT_SELECTION = "Choose the format you want."
-DOWNLOAD_START = "Downloading <b>{name}</b>"
-UPLOAD_START = "Uploading <b>{name}</b>"
-QUICK_CHOICE = "Choose how you want this YouTube link downloaded."
+New uploads will use this image. Use <code>/thumb</code> to preview or <code>/delthumb</code> to remove it."""
+
+THUMB_MISSING = """<b>🖼️ No thumbnail yet</b>
+
+Send a JPG or PNG photo and I will save it as your upload thumbnail."""
+
+THUMB_REMOVED = """<b>🗑️ Thumbnail removed</b>
+
+Future uploads will use the default cover."""
+
+THUMB_PREVIEW = "<b>🖼️ Your custom thumbnail</b>"
+
+PROCESSING = "🔎 <b>Checking link</b>\n<i>Reading media info, this only takes a moment…</i>"
+
+FORMAT_SELECTION = """<b>📦 Format ready</b>
+
+Pick a format below and I will download and upload it right away.
+
+<i>Tap Close to cancel.</i>"""
+
+QUICK_CHOICE = """<b>▶️ YouTube link detected</b>
+
+Choose the output type:
+
+<i>Tap Close to cancel.</i>"""
+
+FORMAT_PICKED = "Starting download…"
+COOLDOWN_HIT = "Cooldown still running"
+REQUEST_CANCELLED = "Cancelled"
+STATS_LOADING = "Gathering stats…"
+STATS_DONE = "Stats ready"
+HOME = "Home"
+
 YOUTUBE_AUDIO_LABEL = "Audio"
 YOUTUBE_VIDEO_LABEL = "Video"
-RATE_LIMIT = (
-    "Please wait before starting another request. Try again in about {minutes} minute(s)."
-)
-DOWNLOAD_FAILED = (
-    "❌ Download failed.\n"
-    "yt-dlp tried first and gallery-dl was also unable to retrieve this media.\n"
-    "Make sure the link is public, still available, and does not require login."
-)
-YTDLP_DOWNLOAD_FAILED = (
-    "❌ yt-dlp could not download this media.\n"
-    "The link may be private, expired, deleted, or require valid cookies."
-)
-DOWNLOAD_BLOCKED = (
-    "❌ Download blocked (403 Forbidden).\n"
-    "The post may be private, restricted, expired, or require valid cookies/login."
-)
-MEDIA_NOT_FOUND = (
-    "❌ No downloadable media was found.\n"
-    "Check that the link points to an existing supported video or media post."
-)
-DIRECT_DOWNLOAD_FAILED = (
-    "❌ Direct download failed.\n"
-    "The file link may be expired, inaccessible, or no longer available."
-)
-UPLOAD_FAILED = "✅ Download finished, but Telegram could not upload the file."
-REQUEST_EXPIRED = "That request has expired. Send the link again."
-FILE_TOO_LARGE = (
-    "Downloaded in {seconds} seconds.\nDetected file size: {size}\n"
-    "I cannot upload files larger than Telegram allows."
-)
-DONE = "Downloaded in {download_seconds} seconds.\nUploaded in {upload_seconds} seconds."
+DEFAULT_COVER = "All Url Uploader"
+
+RATE_LIMIT = """<b>⏳ Slow down a little</b>
+
+Please wait about <b>{minutes} minute(s)</b> before starting another request."""
+
+REQUEST_EXPIRED = """<b>⌛ This menu has expired</b>
+
+Send the link again to start a new download."""
+
+DOWNLOAD_FAILED = """<b>❌ Download failed</b>
+
+Neither <i>yt-dlp</i> nor <i>gallery-dl</i> could fetch this media.
+
+<b>Try:</b> make sure the link is public, still online, and does not need a login."""
+
+YTDLP_DOWNLOAD_FAILED = """<b>❌ yt-dlp could not download this</b>
+
+The link may be private, expired, deleted, or require valid cookies.
+
+<b>Try:</b> open the link in a private browser window. If it asks for a login, the bot cannot fetch it."""
+
+DOWNLOAD_BLOCKED = """<b>🔒 Download blocked (403 Forbidden)</b>
+
+The post may be private, restricted, expired, or need a valid login.
+
+<b>Try:</b> use a public link, or attach cookies if you control the source."""
+
+MEDIA_NOT_FOUND = """<b>🔍 No media found</b>
+
+That link does not point to a supported video or media post.
+
+<b>Try:</b> a direct file URL, or a link to the post itself rather than a page around it."""
+
+DIRECT_DOWNLOAD_FAILED = """<b>❌ Direct download failed</b>
+
+The file link may be expired, inaccessible, or no longer available.
+
+<b>Try:</b> refresh the link from the original source and send it again."""
+
+UPLOAD_FAILED = """<b>⚠️ Download finished, upload failed</b>
+
+Telegram rejected the upload. The file may exceed Telegram's size limit or the connection dropped.
+
+<b>Try:</b> a smaller format if one is offered."""
+
+FILE_TOO_LARGE = """<b>📦 File too large</b>
+
+Downloaded in {seconds} seconds.
+Detected size: <b>{size}</b>
+
+Telegram will not accept files above its limit. <b>Try:</b> choose a smaller format."""
+
+DONE = """<b>✅ Done</b>
+
+📥 Downloaded in <b>{download_seconds}s</b>
+📤 Uploaded in <b>{upload_seconds}s</b>
+
+Send another link whenever you are ready."""
+
+UPLOAD_START = """<b>📤 Uploading</b>
+
+<code>{name}</code>
+
+<i>Please wait, this depends on file size and connection speed.</i>"""
+
+DOWNLOAD_START = """<b>📥 Downloading</b>
+
+<code>{name}</code>
+
+<i>I will update this message with live progress.</i>"""
 
 
 def upload_caption(name: str) -> str:
-    return UPLOAD_START.format(name=name)
+    return UPLOAD_START.format(name=escape(name))
 
 
 def download_caption(name: str) -> str:
-    return DOWNLOAD_START.format(name=name)
+    return DOWNLOAD_START.format(name=escape(name))

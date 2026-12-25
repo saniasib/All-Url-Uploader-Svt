@@ -33,13 +33,13 @@ async def test_thumbnail_handlers(tmp_path):
     message = make_message()
 
     await show_thumbnail(message, store)
-    assert message.answer.await_args_list[0].args[0].startswith("You do not have")
+    assert message.answer.await_args_list[0].args[0].startswith("<b>🖼️ No thumbnail yet</b>")
 
     thumbnail = store.path_for_user(message.from_user.id)
     thumbnail.write_bytes(b"jpg")
 
     await delete_thumbnail(message, store)
-    assert message.answer.await_args_list[-1].args[0].startswith("Your thumbnail")
+    assert message.answer.await_args_list[-1].args[0].startswith("<b>🗑️ Thumbnail removed</b>")
 
 
 @pytest.mark.asyncio

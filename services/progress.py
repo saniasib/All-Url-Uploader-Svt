@@ -1,7 +1,11 @@
 from __future__ import annotations
 
-import math
 import time
+
+PROGRESS_BAR_LENGTH = 12
+
+BAR_FILLED = "▰"
+BAR_EMPTY = "▱"
 
 
 def humanbytes(size: int | float | None) -> str:
@@ -29,6 +33,12 @@ def format_duration(seconds: int) -> str:
     return " ".join(parts)
 
 
+def progress_bar(pct: float, length: int = PROGRESS_BAR_LENGTH) -> str:
+    pct = min(max(pct, 0.0), 1.0)
+    filled = round(pct * length)
+    return f"{BAR_FILLED * filled}{BAR_EMPTY * (length - filled)}"
+
+
 def format_download_progress(
     file_name: str,
     downloaded: int,
@@ -37,7 +47,7 @@ def format_download_progress(
     percentage: float | None = None,
 ) -> str:
     elapsed = max(time.time() - started_at, 1e-6)
-    
+
     # If percentage is explicitly provided (e.g., from gallery-dl), use it
     if percentage is not None:
         pct = min(max(percentage / 100, 0), 1)
@@ -46,24 +56,20 @@ def format_download_progress(
             downloaded = int(total * pct)
     else:
         pct = min(downloaded / total, 1) if total else 0
-    
-    bars = math.floor(pct * 20)
+
+    bar = progress_bar(pct)
     speed = downloaded / elapsed
     eta = int((total - downloaded) / speed) if speed and total else 0
-    
-    # If total is unknown (0), show percentage-only progress without misleading byte counts
+
+    lines = [
+        "⬇️ <b>Downloading</b>",
+        "",
+        f"<code>{file_name}</code>",
+        "",
+        f"{bar} <b>{pct * 100:.1f}%</b>",
+    ]
     if total:
-        return (
-            f"Downloading <b>{file_name}</b>\n\n"
-            f"[{'#' * bars}{'.' * (20 - bars)}] {pct * 100:.1f}%\n"
-            f"{humanbytes(downloaded)} of {humanbytes(total)}\n"
-            f"Speed: {humanbytes(speed)}/s\n"
-            f"ETA: {format_duration(eta)}"
-        )
-    else:
-        return (
-            f"Downloading <b>{file_name}</b>\n\n"
-            f"[{'#' * bars}{'.' * (20 - bars)}] {pct * 100:.1f}%\n"
-            f"Speed: {humanbytes(speed)}/s\n"
-            f"ETA: {format_duration(eta)}"
-        )
+        lines.append(f"📦 {humanbytes(downloaded)} / {humanbytes(total)}")
+    lines.append(f"🚀 Speed: <b>{humanbytes(speed)}/s</b>")
+    lines.append(f"⏱ ETA: <b>{format_duration(eta)}</b>")
+    return "\n".join(lines)

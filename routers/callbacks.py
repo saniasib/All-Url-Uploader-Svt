@@ -54,16 +54,19 @@ async def _update_progress(query: CallbackQuery, data: dict) -> None:
         total = 0
         downloaded = 0
     
-    await query.message.edit_text(
-        format_download_progress(
-            file_name=file_name,
-            downloaded=downloaded,
-            total=total,
-            started_at=started_at,
-            percentage=percentage,
+    # Progress edits are cosmetic: never let a Telegram error abort the download.
+    try:
+        await query.message.edit_text(
+            format_download_progress(
+                file_name=file_name,
+                downloaded=downloaded,
+                total=total,
+                started_at=started_at,
+                percentage=percentage,
+            )
         )
-    )
-
+    except Exception:  # pylint: disable=broad-exception-caught
+        pass
 
 def _parse_bytes(size_str: str) -> int:
     """Parse '50.5 MiB' style strings to bytes."""
@@ -122,7 +125,11 @@ def _friendly_error_message(
 
     error = str(exc).lower()
     if "tiktok api fallback returned empty data" in error:
-        return "❌ TikTok blocked the request or returned no media. Try a public link again later."
+        return (
+            "<b>🎵 TikTok blocked this request</b>\n\n"
+            "TikTok returned no media for this link.\n\n"
+            "<b>Try:</b> make sure the post is public and send it again later."
+        )
     if "403" in error or "forbidden" in error:
         return text.DOWNLOAD_BLOCKED
     if any(
@@ -136,8 +143,9 @@ def _friendly_error_message(
         )
     ):
         return (
-            "❌ This media could not be accessed.\n"
-            "The post may be private or require a valid login/cookie."
+            "<b>🔒 This media needs a login</b>\n\n"
+            "The post is private or requires valid cookies.\n\n"
+            "<b>Try:</b> a public link, or cookies for this source."
         )
     if any(
         marker in error
@@ -176,9 +184,22 @@ async def request_callback(
     if not query.message:
         return
 
+    # Cancel also clears the stored request and its temporary work files.
+    if callback_data.action == "cancel":
+        request_store.delete(callback_data.token)
+        try:
+            await query.answer(text=text.REQUEST_CANCELLED)
+        except Exception:
+            pass
+        try:
+            await query.message.delete()
+        except Exception:
+            pass
+        return
+
     # Jawab query di awal agar tidak timeout (query is too old)
     try:
-        await query.answer()
+        await query.answer(text=text.FORMAT_PICKED)
     except Exception:
         pass
 
@@ -192,7 +213,6 @@ async def request_callback(
         )
         await query.message.edit_text(text.REQUEST_EXPIRED)
         return
-
     option = _find_option(stored, callback_data.action)
     if not option:
         logger.warning(
@@ -215,7 +235,7 @@ async def request_callback(
         await _update_progress(query, data)
 
     file_name = stored.parsed_input.custom_file_name or "downloaded-file"
-    await query.message.edit_text(text.download_caption(file_name))
+    await query.message.edit_text(text.FORMAT_PICKED)
     logger.info(
         "Starting request action | user=%s token=%s type=%s option=%s send_type=%s source=%s",
         query.from_user.id,

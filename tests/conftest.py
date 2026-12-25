@@ -14,6 +14,9 @@ def make_settings(tmp_path: Path) -> Settings:
         chunk_size=1024,
         http_proxy="",
         process_max_timeout=120,
+        gallery_dl_enabled=False,
+        gallery_dl_cookies="",
+        tiktok_cookies="",
     )
 
 

@@ -147,7 +147,11 @@ def _label_for_format(format_data: dict, index: int) -> str:
     )
     size = format_data.get("filesize") or format_data.get("filesize_approx") or 0
     ext = format_data.get("ext", "")
-    return f"Video {format_note} {ext} {humanbytes(size)}".strip()
+    height = format_data.get("height")
+    quality = f"{height}p" if height else format_note
+    size_part = f" · {humanbytes(size)}" if size else ""
+    ext_part = f" ({ext})" if ext else ""
+    return f"🎬 {quality}{ext_part}{size_part}".strip()
 
 
 def _ext_from_url(url: str) -> str | None:
@@ -180,13 +184,13 @@ def build_quick_youtube_options() -> list[DownloadOption]:
     return [
         DownloadOption(
             option_id="quick_audio",
-            label="Audio",
+            label="🎵 Audio",
             send_type="audio",
             mode="youtube_quick",
         ),
         DownloadOption(
             option_id="quick_video",
-            label="Video",
+            label="🎬 Video",
             send_type="video",
             mode="youtube_quick",
         ),
@@ -222,7 +226,7 @@ def build_ytdlp_options(info: dict) -> list[DownloadOption]:
             options.append(
                 DownloadOption(
                     option_id=_option_id("audio", len(options)),
-                    label=f"MP3 ({quality})",
+                    label=f"🎵 MP3 · {quality}",
                     send_type="audio",
                     mode="ytdlp_audio",
                     file_ext="mp3",
@@ -241,7 +245,7 @@ def build_ytdlp_fallback_options() -> list[DownloadOption]:
     return [
         DownloadOption(
             option_id="ytdlp_best",
-            label="Download media",
+            label="⬇️ Download media",
             send_type="video",
             mode="ytdlp_format",
             format_id="best",
@@ -268,7 +272,7 @@ def build_direct_options(
     options = [
         DownloadOption(
             option_id="direct_primary",
-            label="Send as media" if send_type != "document" else "Send as document",
+            label="🎬 Send as media" if send_type != "document" else "📄 Send as document",
             send_type=send_type,
             mode="direct",
             file_ext=ext,
@@ -278,7 +282,7 @@ def build_direct_options(
         options.append(
             DownloadOption(
                 option_id="direct_document",
-                label="Send as document",
+                label="📄 Send as document",
                 send_type="document",
                 mode="direct",
                 file_ext=ext,

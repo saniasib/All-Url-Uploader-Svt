@@ -85,7 +85,7 @@ async def get_system_stats() -> str:
     # Hitung CPU tanpa block async loop
     per_cpu = await asyncio.to_thread(cpu_percent, 0.5, True)
     total_cpu = await asyncio.to_thread(cpu_percent, 0.1, False)
-    per_cpu_str = " | ".join([f"CPU{i+1}: {round(p)}%" for i, p in enumerate(per_cpu)])
+    per_cpu_str = "\n".join([f"  • CPU{i+1}: <b>{round(p)}%</b>" for i, p in enumerate(per_cpu)])
 
     # 2. Package Versions & Git Commit
     version_tasks = [
@@ -95,38 +95,45 @@ async def get_system_stats() -> str:
     commit_date = await _get_git_commit()
 
     tool_lines = [
-        f"<b>{name}:</b> {ver}"
+        f"• <b>{name}:</b> <code>{ver}</code>"
         for name, ver in zip(TOOL_COMMANDS.keys(), tool_versions)
     ]
     tools_str = "\n".join(tool_lines)
 
     # 3. Format Output
     return f"""
-<b>Commit Date:</b> {commit_date}
+📊 <b>Server Health</b>
 
-<b>Bot Uptime:</b> {get_readable_time(time.time() - BOT_START_TIME)}
-<b>OS Uptime:</b> {get_readable_time(time.time() - boot_time())}
+━━━━━━━━━━━━━━━
 
-<b>Total Disk Space:</b> {humanbytes(total_disk)}
-<b>Used:</b> {humanbytes(used_disk)} | <b>Free:</b> {humanbytes(free_disk)}
+🖥 <b>Commit</b>
+<code>{commit_date}</code>
 
-<b>Upload:</b> {humanbytes(net.bytes_sent)}
-<b>Download:</b> {humanbytes(net.bytes_recv)}
+⏱ <b>Uptime</b>
+• Bot: <b>{get_readable_time(time.time() - BOT_START_TIME)}</b>
+• OS: <b>{get_readable_time(time.time() - boot_time())}</b>
 
-<b>CPU:</b> {total_cpu}%
-<b>CPU Cores:</b>
+💾 <b>Disk</b>
+• Total: <b>{humanbytes(total_disk)}</b>
+• Used: <b>{humanbytes(used_disk)}</b> · Free: <b>{humanbytes(free_disk)}</b>
+• Load: <b>{disk_pct}%</b>
+
+🌐 <b>Network</b>
+• Upload: <b>{humanbytes(net.bytes_sent)}</b>
+• Download: <b>{humanbytes(net.bytes_recv)}</b>
+
+🧠 <b>CPU</b>
+• Load: <b>{total_cpu}%</b>
+• Cores: <b>{cpu_count()} ({cpu_count(logical=False)} physical)</b>
 {per_cpu_str}
 
-<b>RAM:</b> {memory.percent}%
-<b>DISK:</b> {disk_pct}%
+⚙️ <b>Memory</b>
+• RAM: <b>{memory.percent}%</b> ({humanbytes(memory.used)} / {humanbytes(memory.total)})
+• Free: <b>{humanbytes(memory.available)}</b>
+• SWAP: <b>{swap.percent}%</b> of {humanbytes(swap.total)}
 
-<b>Physical Cores:</b> {cpu_count(logical=False)}
-<b>Total Cores:</b> {cpu_count()}
-<b>SWAP:</b> {humanbytes(swap.total)} | <b>Used:</b> {swap.percent}%
+━━━━━━━━━━━━━━━
 
-<b>Memory Total:</b> {humanbytes(memory.total)}
-<b>Memory Free:</b> {humanbytes(memory.available)}
-<b>Memory Used:</b> {humanbytes(memory.used)}
-
+🧰 <b>Tools</b>
 {tools_str}
 """.strip()

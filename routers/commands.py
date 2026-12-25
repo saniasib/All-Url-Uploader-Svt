@@ -43,7 +43,7 @@ async def about_command(message: Message) -> None:
 
 @router.message(Command("stats"), F.chat.type == "private")
 async def stats_command(message: Message) -> None:
-    status_msg = await message.answer("<i>Fetching server stats...</i>")
+    status_msg = await message.answer(text.STATS_LOADING)
     stats_text = await get_system_stats()
     await status_msg.edit_text(stats_text)
 
@@ -53,6 +53,7 @@ async def handle_ui_callback(callback: CallbackQuery, action: str) -> None:
         await callback.answer()
         return
 
+    toast = None
     if action == "home":
         name = callback.from_user.first_name if callback.from_user else "there"
         await callback.message.edit_text(
@@ -60,6 +61,7 @@ async def handle_ui_callback(callback: CallbackQuery, action: str) -> None:
             reply_markup=start_keyboard(),
             link_preview_options=LinkPreviewOptions(is_disabled=True),
         )
+        toast = text.HOME
     elif action == "help":
         await callback.message.edit_text(
             text.HELP_TEXT,
@@ -74,5 +76,9 @@ async def handle_ui_callback(callback: CallbackQuery, action: str) -> None:
         )
     elif action == "close":
         await callback.message.delete()
+        toast = text.REQUEST_CANCELLED
 
-    await callback.answer()
+    try:
+        await callback.answer(text=toast)
+    except Exception:
+        pass

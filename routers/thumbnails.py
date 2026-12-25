@@ -32,7 +32,7 @@ async def show_thumbnail(message: Message, thumbnail_store: ThumbnailStore) -> N
         await message.answer(text.THUMB_MISSING)
         return
     logger.info("Thumbnail shown | user=%s path=%s", message.from_user.id, thumbnail)
-    await message.answer_photo(FSInputFile(thumbnail), caption="Your custom thumbnail.")
+    await message.answer_photo(FSInputFile(thumbnail), caption=text.THUMB_PREVIEW)
 
 
 @router.message(Command("delthumb"), F.chat.type == "private")
